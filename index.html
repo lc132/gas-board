@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>每日油价比价表</title>
+<style>
+  :root{
+    --red:#d81e1e; --green:#399f36; --green2:#6aa84f; --green3:#ddecdb;
+    --ink:#1a1a1a; --blue:#3a6ea5; --purple:#7a4fa3; --redtext:#d81e1e;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#f2f4f1;color:var(--ink);}
+  .board{max-width:680px;margin:0 auto;padding:10px 10px 24px;}
+  /* 顶部 */
+  .top{background:var(--red);color:#fff;border-radius:8px 8px 0 0;overflow:hidden;}
+  .top-row{display:flex;align-items:stretch;}
+  .base{flex:0 0 22%;padding:10px 6px;display:flex;flex-direction:column;justify-content:center;gap:6px;}
+  .base .b92{color:#ffd9d9;font-size:13px;}
+  .base .b95{color:#ffd9d9;font-size:13px;}
+  .top-title{flex:1;text-align:center;padding:12px 6px;font-weight:700;font-size:17px;letter-spacing:1px;}
+  .top-date{font-size:12px;font-weight:400;opacity:.9;margin-top:4px;}
+  .qr{flex:0 0 24%;display:flex;align-items:center;justify-content:center;padding:8px 6px;}
+  .qr img{width:62px;height:62px;background:#fff;border-radius:6px;}
+  /* 分组：左标签列 + 4 站，五列对齐 */
+  .group{border:1px solid var(--green);border-top:none;}
+  .group:last-of-type{border-radius:0 0 8px 8px;overflow:hidden;}
+  .row{display:grid;grid-template-columns:19% repeat(4,1fr);}
+  .tag{display:flex;align-items:center;justify-content:center;text-align:center;padding:6px 2px;font-size:12px;font-weight:700;line-height:1.25;color:#fff;}
+  .tag.tag-red{background:var(--red);}
+  .tag.tag-green{background:var(--green);}
+  .tag.tag-base{background:var(--green3);color:var(--ink);font-size:12px;}
+  .g-head div{background:var(--green);color:#fff;text-align:center;padding:10px 4px;font-weight:700;font-size:14px;line-height:1.25;}
+  .g-brand div{background:var(--green2);color:#fff;text-align:center;padding:7px 4px;font-size:12.5px;line-height:1.2;}
+  .g-brand div.pay{color:#ffd9d9;}
+  .price-row{border-top:1px solid var(--green);}
+  .price-row .cell{text-align:center;padding:9px 4px;font-size:17px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+  .price-row.r92{background:var(--green3);}
+  .v.blue{color:var(--blue);} .v.purple{color:var(--purple);}
+  .v.tag{color:var(--ink);font-size:16px;}
+  .v.pay{color:var(--redtext);font-size:13.5px;font-weight:700;}
+  .note{font-size:11px;font-weight:400;color:#444;margin-top:3px;line-height:1.25;}
+  .slot-t{font-size:11px;font-weight:400;color:#444;line-height:1.2;}
+  .slot-v{font-size:15px;font-weight:700;color:var(--ink);margin:1px 0 3px;}
+  @media (max-width:480px){
+    .g-head div{font-size:13px;padding:9px 2px;}
+    .g-brand div{font-size:11.5px;padding:6px 2px;}
+    .tag{font-size:11px;}
+    .price-row .cell{font-size:16px;padding:8px 2px;}
+    .board{padding:6px 6px 20px;}
+  }
+  /* 底部文案 */
+  .foot{margin-top:10px;border:1px solid var(--green);border-radius:8px;overflow:hidden;font-size:13px;}
+  .foot .row{display:block;padding:11px 12px;text-align:center;line-height:1.5;}
+  .foot .talk{background:var(--green3);}
+  .foot .red{color:var(--redtext);}
+  .foot .gray{color:#333;}
+  .foot .last{background:var(--green3);color:var(--redtext);}
+  .loading{padding:40px;text-align:center;color:#666;}
+  /* 保存长图按钮 */
+  .save-btn{display:block;width:100%;margin:14px 0 4px;padding:13px;border:none;border-radius:8px;background:var(--green);color:#fff;font-size:16px;font-weight:700;letter-spacing:1px;}
+  .save-btn:active{opacity:.85;}
+  /* 长图预览遮罩 */
+  #mask{position:fixed;inset:0;background:#fff;z-index:99;display:flex;flex-direction:column;}
+  #mask[hidden]{display:none;}
+  .mask-head{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;font-weight:700;font-size:15px;}
+  .mask-head button{border:none;background:none;color:var(--green);font-size:15px;}
+  .mask-body{flex:1;overflow-y:auto;}
+  #posterImg{display:block;width:100%;}
+  .mask-tip{padding:12px 16px;text-align:center;color:#666;font-size:13px;border-top:1px solid #eee;}
+</style>
+<script src="./html2canvas.min.js"></script>
+</head>
+<body>
+<div class="board" id="board">
+  <div id="poster"></div>
+  <button class="save-btn" id="saveBtn">保存比价表长图</button>
+</div>
+<div id="mask" hidden>
+  <div class="mask-head">长图预览 <button id="closeMask">关闭</button></div>
+  <div class="mask-body"><img id="posterImg" alt="比价表长图" /></div>
+  <div class="mask-tip">长按图片保存到相册，再去微信发送</div>
+</div>
+
+<script>
+const DATA = {"date": "2026-12-20", "weekday": "周日", "base": {"92": "8.02", "95": "8.54"}, "groups": [{"stations": [{"name": "*通检中化道达尔", "brand": "", "p92": "7.32", "p95": "7.84", "note": "", "slots": []}, {"name": "* 东营", "brand": "", "p92": "7.32", "p95": "7.79", "note": "", "slots": []}, {"name": "京西三兴", "brand": "", "p92": "7.17", "p95": "7.69", "note": "10点-22点 7.17；其余时间 7.22", "slots": [{"t": "10点-22点", "v": "7.17"}, {"t": "其余时间", "v": "7.22"}]}, {"name": "燕东旺", "brand": "", "p92": "7.42", "p95": "7.94", "note": "", "slots": []}]}, {"stations": [{"name": "*广开源", "brand": "中油随时", "p92": "7.32", "p95": "7.84", "note": "", "slots": []}, {"name": "*天瑞", "brand": "100以下不付", "p92": "7.52", "p95": "8.04", "note": "", "slots": []}, {"name": "*龙润", "brand": "100以下不付", "p92": "7.22", "p95": "7.84", "note": "", "slots": []}, {"name": "陶然桥", "brand": "100以下不付", "p92": "7.72", "p95": "8.24", "note": "", "slots": []}]}, {"stations": [{"name": "北青", "brand": "众生中油(77号)", "p92": "7.42", "p95": "7.94", "note": "", "slots": []}, {"name": "阜石路", "brand": "众生中油", "p92": "7.72", "p95": "8.24", "note": "", "slots": []}, {"name": "花乡", "brand": "众生中油", "p92": "7.42", "p95": "7.94", "note": "", "slots": []}, {"name": "观柳", "brand": "众生中油", "p92": "7.67", "p95": "8.19", "note": "", "slots": []}]}, {"stations": [{"name": "永丰", "brand": "中国石油(88号)", "p92": "7.42", "p95": "7.94", "note": "", "slots": []}, {"name": "霄云桥", "brand": "中国石油", "p92": "7.62", "p95": "8.14", "note": "", "slots": []}, {"name": "万玉", "brand": "中国石油", "p92": "7.92", "p95": "8.44", "note": "", "slots": []}, {"name": "*海湾", "brand": "", "p92": "7.52", "p95": "8.04", "note": "", "slots": []}]}, {"stations": [{"name": "", "brand": "", "p92": "", "p95": "", "note": "", "slots": []}, {"name": "", "brand": "", "p92": "", "p95": "", "note": "", "slots": []}, {"name": "", "brand": "", "p92": "", "p95": "", "note": "", "slots": []}, {"name": "", "brand": "", "p92": "", "p95": "", "note": "", "slots": []}]}]};
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
+
+function priceCell(v, color){
+  v = String(v==null?'':v).trim();
+  if(v==='') return '<div class="v"></div>';
+  if(/^\d+(\.\d+)?$/.test(v)) return '<div class="v '+color+'">'+esc(v)+'</div>';
+  if(v.indexOf('不付')>=0) return '<div class="v pay">'+esc(v)+'</div>';
+  return '<div class="v tag">'+esc(v)+'</div>';
+}
+
+function render(data){
+  var base = data.base||{};
+  var html = '';
+  // 过滤空站（站名空）与整组为空的占位组，避免渲染出空白网格行
+  var groups = (data.groups||[]).map(function(g){
+    var st = (g.stations||[]).filter(function(s){return s && String(s.name||'').trim()!=='';});
+    return {stations: st};
+  }).filter(function(g){return g.stations.length>0;});
+  // 顶部
+  html += '<div class="top">';
+  html += '<div class="top-row">';
+  html += '<div class="base"><div class="b92">92#'+esc(base['92']||'')+'元</div><div class="b95">95#'+esc(base['95']||'')+'元</div></div>';
+  html += '<div class="top-title">每日油价比价表<div class="top-date">'+esc(data.date||'')+'　'+esc(data.weekday||'')+'</div></div>';
+  html += '<div class="qr"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAbwAAAG8AQAAAACNyy1yAAADEElEQVR4nO1cW44jIQy0o/mnb5D7H2tuQJ/AK+MGzGRisjNytNJWfXQIbRTJLjl+ACz0I5y3n60jwsIAUE4AKCcAlPNPKYdEnGctol+LzAF1gbKKVdgxAJSTppyizBykldo+TpZPFhE+Jl2dGMwRAMrJUM6HfbBSsY6BEHERNr96sr3yYjBHCHA1kasejahVbEAkRfhUkq6AOQJAOW/iKpdKjpw2eigXwBwBoJxE5YjIFaYW0Ui1JVZSr/kZyg4xmCMCuJqmnJMN11zRfIqI+K6D63l8EYM5AkA5WTGAPMxasKo4Wd3syXPmAswRAMpJq6+WTkP3v099bOXWRUYFYI4AUE5yblVaJNo4qek/0TUw19q+ynlcyRfMEQFczfKrPrFa2lh0vV06WfCre4CrmT3WcjHWVwCoRwWLJHqse4CraX61al/Vc3K60NqiAmNvE+hkhjkCQDnpMYD08fSxHoOx4OoG4GryPqsy91NNTsqsCcxXqANsAK5m1gFKbSn/YaVU7qUAtvneaW1FAOyz2gJcTa6vlv4ceVad9dXpYBGv7gGuJsar1LdVD5ZSr//7zMulWjBHACgnsw4ga4VqrQB4v9qXwBwBoJzc3EpcVWqpBtRZdFXAr+4Brub2WLlv+/f7qtmdDuhtVuyz2gJcTe5b1aWHRfa2/+9PYfjVPcDVzDpAcY2qPi/j33/tbSFe3QFczY0BZByw0irroZVV86i6f/UQf+b6V794w8LngHJeOMNS6dr877tXnzx3CTKbAM6wvIDbK0LfAQsjyApfpKJxV8B6zQXqqzuAcm+5d6W2yR6dLl2t0R1AfXUDcDUtXi31a9mq01IvCujnr/X7PIsNcwSAchKVwy0cVYwc6mS+q5vle+NtO8RqTrVJwhwBoJy33GVxtpp/P7hq563MtY5tV7/7xRsWPgeU8/f3rlg80G4K0usCBm9xn9VLuL0m9ggs3HN15FeTk+dhT5s33rr2K7QaAMp5x70rbE9jqGVSLoLVyoAVXWGOCOBqhnIYd7A/BygXAMoJAOUE+B+U8wc6bm8f8ImyCgAAAABJRU5ErkJggg==" alt="扫码看牌" /></div>';
+  html += '</div></div>';
+
+  // 分组
+  groups.forEach(function(g, gi){
+    var headTag = gi===0 ? '挂牌价' : '油表枪号';
+    var tagCls = gi===0 ? 'tag-red' : 'tag-green';
+    html += '<div class="group">';
+    // 站名行
+    html += '<div class="row g-head">';
+    html += '<div class="tag '+tagCls+'">'+headTag+'</div>';
+    g.stations.forEach(function(s){ html += '<div>'+esc(s.name)+'</div>'; });
+    html += '</div>';
+    // 品牌行（任一站有品牌才显示）
+    var hasBrand = g.stations.some(function(s){return s.brand;});
+    if(hasBrand){
+      html += '<div class="row g-brand">';
+      html += '<div class="tag tag-green">油表枪号</div>';
+      g.stations.forEach(function(s){
+        var cls = s.brand.indexOf('不付')>=0 ? 'pay' : '';
+        html += '<div class="'+cls+'">'+esc(s.brand)+'</div>';
+      });
+      html += '</div>';
+    }
+    // 92# 行
+    html += '<div class="row price-row r92">';
+    html += '<div class="tag tag-base">92#<br>'+esc(base['92']||'')+'元</div>';
+    g.stations.forEach(function(s){
+      var inner;
+      if(s.slots && s.slots.length){
+        inner = s.slots.map(function(q){
+          return '<div class="slot-t">'+esc(q.t)+'</div><div class="slot-v">'+esc(q.v)+'</div>';
+        }).join('');
+      } else {
+        inner = priceCell(s.p92,'blue');
+        if(s.note) inner += '<div class="note">'+esc(s.note)+'</div>';
+      }
+      html += '<div class="cell">'+inner+'</div>';
+    });
+    html += '</div>';
+    // 95# 行
+    html += '<div class="row price-row">';
+    html += '<div class="tag tag-base">95#<br>'+esc(base['95']||'')+'元</div>';
+    g.stations.forEach(function(s){ html += '<div class="cell">'+priceCell(s.p95,'purple')+'</div>'; });
+    html += '</div>';
+    html += '</div>';
+  });
+
+  // 底部文案
+  html += '<div class="foot">';
+  html += '<div class="row red">账单码与小程序中奖码相同5元红包，三个相同数10元红包，三个⑧ 20元红包</div>';
+  html += '<div class="row gray">温馨提示：自行按格式要求发送才会启动抽奖系统（站名+枪号+金额）</div>';
+  html += '<div class="row last">无客服回复时,只需@客服等待一分钟,后台会自动电话呼叫客服</div>';
+  html += '</div>';
+
+  document.getElementById('poster').innerHTML = html;
+}
+
+render(DATA);
+
+// 加载图表组件（只注入一次，复用 Promise）并生成整表长图，长按保存
+var libPromise = null;
+function loadLib(){
+  if(typeof html2canvas !== 'undefined') return Promise.resolve();
+  if(libPromise) return libPromise;
+  libPromise = new Promise(function(resolve, reject){
+    var s = document.createElement('script');
+    s.src = './html2canvas.min.js';
+    s.onload = function(){ resolve(); };
+    s.onerror = function(){ libPromise = null; reject(new Error('lib load failed')); };
+    document.head.appendChild(s);
+  });
+  return libPromise;
+}
+document.getElementById('saveBtn').addEventListener('click', function(){
+  var el = document.getElementById('poster');
+  var btn = this;
+  if(btn.disabled) return;
+  btn.disabled = true;
+  btn.textContent = '正在生成长图…';
+  loadLib().then(function(){
+    return html2canvas(el, {scale: 2, backgroundColor: '#fff', useCORS: true, logging: false});
+  }).then(function(canvas){
+    document.getElementById('posterImg').src = canvas.toDataURL('image/png');
+    document.getElementById('mask').hidden = false;
+    btn.disabled = false;
+    btn.textContent = '保存比价表长图';
+  }).catch(function(){
+    btn.disabled = false;
+    btn.textContent = '生成失败，重试';
+  });
+});
+document.getElementById('closeMask').addEventListener('click', function(){
+  document.getElementById('mask').hidden = true;
+});
+</script>
+</body>
+</html>
