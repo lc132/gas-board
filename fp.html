@@ -8,13 +8,18 @@ a{color:#0b57d0}small{color:#888}</style></head><body>
 <script>
 (async function(){
   var a=document.getElementById('a'), m=document.getElementById('m');
-  for(var i=0;i<3;i++){
-    try{
-      var r=await fetch('fp-url.txt?_='+Date.now(),{cache:'no-store'});
-      var u=(await r.text()).trim();
-      if(u && u.indexOf('http')===0){ a.href=u; location.replace(u); return; }
-    }catch(e){}
-    await new Promise(function(s){setTimeout(s,1200);});
+  async function pickTxt(u){
+    try{ var r=await fetch(u+'?_='+Date.now(),{cache:'no-store'}); var t=(await r.text()).trim();
+      var lines=t.split(/\s+/).filter(function(x){return /^https:\/\/[a-z0-9\-\.]+serveousercontent\.com$/.test(x);});
+      return lines.length?lines[lines.length-1]:''; }catch(e){ return ''; }
+  }
+  var srcs=['https://ntfy.sh/jxfp8899addr/raw?poll=1','https://ntfy.sh/jxfp8899addr/txt?poll=1','fp-url.txt'];
+  for(var i=0;i<srcs.length;i++){
+    var u = srcs[i].indexOf('http')===0 ? await pickTxt(srcs[i]) : '';
+    if(!u && srcs[i]==='fp-url.txt'){
+      try{ var r2=await fetch('fp-url.txt?_='+Date.now(),{cache:'no-store'}); u=(await r2.text()).trim(); if(u.indexOf('http')!==0) u=''; }catch(e){}
+    }
+    if(u){ a.href=u; location.replace(u); return; }
   }
   m.textContent='隧道现在没在线（电脑那边可能关了或正在重连）。过一会儿再刷新这个页面就行。';
 })();
