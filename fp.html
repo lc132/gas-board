@@ -1,0 +1,21 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>京西发票 · 工作台（跳转中）</title>
+<style>body{font:16px/1.7 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;padding:28px;color:#222}
+a{color:#0b57d0}small{color:#888}</style></head><body>
+<h3>正在连接京西发票工作台…</h3><p id="m">如果 3 秒还没跳，点这里：<a id="a" href="#">打开工作台</a></p>
+<p><small>手机第一次打开会问访问口令，输一次就记住了。</small></p>
+<script>
+(async function(){
+  var a=document.getElementById('a'), m=document.getElementById('m');
+  for(var i=0;i<3;i++){
+    try{
+      var r=await fetch('fp-url.txt?_='+Date.now(),{cache:'no-store'});
+      var u=(await r.text()).trim();
+      if(u && u.indexOf('http')===0){ a.href=u; location.replace(u); return; }
+    }catch(e){}
+    await new Promise(function(s){setTimeout(s,1200);});
+  }
+  m.textContent='隧道现在没在线（电脑那边可能关了或正在重连）。过一会儿再刷新这个页面就行。';
+})();
+</script></body></html>
